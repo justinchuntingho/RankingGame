@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Ranking Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .truncate-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+  <!-- Embedded compact text library loaded BEFORE app logic so it's available when parsed -->
+  <script id="threadTexts" type="application/json">
+  {
+    "quality": {
+      "politics": [
+        "Policy change is complex, but here’s the data that matters…",
+        "Debate is healthy; evidence should lead the way.",
+        "Long-term thinking beats short-term wins in public policy."
+      ],
+      "sports": [
+        "Great defense wins championships. Let’s break down last night’s stats.",
+        "Consistency matters more than a single highlight play.",
+        "Training load and recovery usually explain the performance arc."
+      ],
+      "tech": [
+        "AI isn’t magic — it’s math, compute, and careful training.",
+        "Open standards tend to outlast closed platforms.",
+        "Latency budgets shape real-world product choices more than hype."
+      ],
+      "music": [
+        "The best songs balance rhythm, melody, and emotion — here’s why this one works.",
+        "Production is taste plus constraint — less can be more.",
+        "Hooks matter, but arrangement carries the replay value."
+      ],
+      "memes": [
+        "Even memes can teach us about culture and timing online.",
+        "Format evolution shows how communities remix ideas.",
+        "Virality often tracks relatability more than novelty."
+      ],
+      "science": [
+        "New study quantifies acceleration in observed climate shifts.",
+        "Replication and methods are the real headline.",
+        "Mechanisms matter — correlation isn’t causation."
+      ],
+      "finance": [
+        "Markets swing, but fundamentals tell the longer story.",
+        "Risk management compounds quietly — until it doesn’t.",
+        "Cash flow beats narrative over a full cycle."
+      ],
+      "art": [
+        "Good design is invisible — it shapes how we feel and act.",
+        "References aren’t theft — they’re vocabulary.",
+        "Constraint drives creativity more than inspiration alone."
+      ]
+    },
+    "emotional": {
+      "politics": [
+        "This government is a disaster, how do people still support this?! 😡",
+        "Can’t believe what I just saw — unreal 🤯",
+        "We deserve better and we want it NOW!!"
+      ],
+      "sports": [
+        "THAT GOAL WAS INSANE 🔥🔥🔥 #legend",
+        "Refs robbed us, worst call EVER 😭",
+        "CHAMPS INCOMING LET’S GOOOOO 🚀"
+      ],
+      "tech": [
+        "If you’re not building with AI, you’re already obsolete 🚀",
+        "This gadget just blew my mind 🤯🔥",
+        "Killer feature drop — everyone else is cooked 😤"
+      ],
+      "music": [
+        "New track dropped and it’s PURE FIRE 🔥🔥🔥",
+        "I can’t stop replaying this omg 😭",
+        "This chorus lives rent-free in my head 😵‍💫"
+      ],
+      "memes": [
+        "Me when Monday hits 😭😭😭",
+        "POV: deadlines tomorrow and I’m just vibes",
+        "This meme cured my sadness (temporarily)"
+      ],
+      "science": [
+        "Aliens are real and they’re here 👽🤯",
+        "Science just proved coffee fixes everything (trust)",
+        "Breaking: teleportation by 2030?? 😱"
+      ],
+      "finance": [
+        "CRYPTO TO THE MOON AGAIN!! 🚀🚀",
+        "I’m all in, what could go wrong 😅",
+        "Bear market? Never heard of her 💅"
+      ],
+      "art": [
+        "This painting literally changed my life 😭🎨❤️",
+        "Obsessed. Absolutely obsessed.",
+        "No notes. Perfect. Chef’s kiss."
+      ]
+    }
+  }
+  </script>
+</head>
+<body class="bg-gray-50 text-gray-800">
+  <main class="max-w-7xl mx-auto p-6 space-y-6">
+    <header class="space-y-1">
+      <h1 class="text-3xl font-bold">The Ranking Game</h1>
+      <p class="text-gray-600">Each round the app will randomly generate 100 posts, of which exactly 10 are <em>Quality Posts</em> that we want to show. The feed shows the Top 10 based on the recommender system algorithm. <b>Your task is to adjust the parameters</b> (for example, putting more or less importance on likes) to surface as many Quality Posts as possible. Tips: you need to study the characteristics of the Quality Posts to help boosthing them.</p>
+    </header>
+
+    <section class="grid lg:grid-cols-3 gap-6">
+      <div class="space-y-3">
+        <div class="flex items-center gap-3">
+          <label class="w-40 text-sm text-gray-600">Interest Topic</label>
+          <select id="selectedTopic" class="border rounded px-2 py-1"></select>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="nextBtn" class="px-3 py-2 rounded-xl border shadow-sm bg-white hover:bg-gray-50">Next Iteration</button>
+          <button id="resetBtn" class="px-3 py-2 rounded-xl border shadow-sm bg-white hover:bg-gray-50">Reset</button>
+        </div>
+        <div class="text-sm p-3 bg-white rounded-xl border shadow-sm space-y-1">
+          <div><span class="font-semibold">Round:</span> <span id="roundLabel">0</span></div>
+          <div><span class="font-semibold">Quality in Top 10 (this round):</span> <span id="qThis">0</span>/10</div>
+          <div><span class="font-semibold">High score:</span> <span id="qBest">0</span>/10</div>
+        </div>
+      </div>
+
+      <div class="space-y-3" id="weightsPanel"></div>
+
+      <div class="text-sm p-4 bg-white rounded-2xl border shadow-sm">
+        <div class="font-semibold mb-1">Game Rules</div>
+        <ul class="list-disc ml-5 space-y-1 text-gray-700">
+          <li><strong>Affinity weight</strong>: Boosts or reduces score if the post matches the selected interest topic.</li>
+          <li><strong>Diversity penalty</strong>: Penalizes showing too many post from the same topic in one feed.</li>
+          <li><strong>Alpha (likes)</strong>: Increases or decreases how much likes matter for ranking.</li>
+          <li><strong>Beta (reposts)</strong>: Controls the importance of reposts (shares).</li>
+          <li><strong>Gamma (replies)</strong>: Adjusts the effect of replies.</li>
+          <li><strong>Emotional weight</strong>: Rewards or punishes emotional tone in posts.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- TOP 10 FEED -->
+    <section class="overflow-auto border rounded-2xl shadow-sm bg-white">
+      <div class="px-3 pt-3 text-sm font-semibold text-gray-700">Top 10 Feed</div>
+      <table class="min-w-full text-sm">
+        <thead class="bg-gray-50">
+          <tr>
+            <th class="px-3 py-2">#</th>
+            <th class="px-3 py-2">Topic</th>
+            <th class="px-3 py-2">Likes</th>
+            <th class="px-3 py-2">Reposts</th>
+            <th class="px-3 py-2">Replies</th>
+            <th class="px-3 py-2">Emo</th>
+            <th class="px-3 py-2">Text</th>
+          </tr>
+        </thead>
+        <tbody id="feedBody"></tbody>
+      </table>
+    </section>
+
+    <!-- NOT SHOWN TABLE -->
+    <section class="overflow-auto border rounded-2xl shadow-sm bg-white">
+      <div class="px-3 pt-3 text-sm font-semibold text-gray-700">Posts not shown</div>
+      <table class="min-w-full text-sm">
+        <thead class="bg-gray-50">
+          <tr>
+            <th class="px-3 py-2">#</th>
+            <th class="px-3 py-2">Topic</th>
+            <th class="px-3 py-2">Likes</th>
+            <th class="px-3 py-2">Reposts</th>
+            <th class="px-3 py-2">Replies</th>
+            <th class="px-3 py-2">Emo</th>
+            <th class="px-3 py-2">Text</th>
+          </tr>
+        </thead>
+        <tbody id="restBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const TOPICS = ["politics","sports","tech","music","memes","science","finance","art"];
+    const QUALITY_TAG = "[Quality Post]";
+    const EMO_SCALE = 0.3;
+    const BIAS_EMOTION = 0.01;
+    const AFF0 = 1.5;
+    const ALPHA0 = 0.020;
+    const BETA0  = 0.002;
+    const GAMMA0 = 0.120;
+
+    function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+    function topicShare(arr){ const c=Object.fromEntries(TOPICS.map(t=>[t,0])); arr.forEach(t=>{ c[t.topic] = (c[t.topic]||0) + 1; }); const tot=Math.max(1,arr.length); const s={}; TOPICS.forEach(t=> s[t] = (c[t]||0)/tot ); return s; }
+
+    const state = {
+      selectedTopic: 'sports',
+      TOP_K: 10,
+      round: 0,
+      qBest: 0,
+      nextId: 1,
+      weights: { affinity: 0, diversityPenalty: 0, alpha: 0, beta: 0, gamma: 0, emotional: 0 }
+    };
+
+    const feedBody = document.getElementById('feedBody');
+    const restBody = document.getElementById('restBody');
+    const selectedTopicSel = document.getElementById('selectedTopic');
+    const nextBtn = document.getElementById('nextBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const roundLabel = document.getElementById('roundLabel');
+    const qThisEl = document.getElementById('qThis');
+    const qBestEl = document.getElementById('qBest');
+    const weightsPanel = document.getElementById('weightsPanel');
+
+    function populateTopics(){ selectedTopicSel.innerHTML = TOPICS.map(t=>`<option value="${t}">${t}</option>`).join(''); selectedTopicSel.value = state.selectedTopic; }
+
+    const sliders = [
+      { key:'affinity', label:'Affinity weight', min:-6, max:6, step:0.1 },
+      { key:'diversityPenalty', label:'Diversity penalty', min:-2, max:2, step:0.05 },
+      { key:'alpha', label:'Alpha (likes)', min:-5, max:5, step:0.1 },
+      { key:'beta', label:'Beta (reposts)', min:-5, max:5, step:0.1 },
+      { key:'gamma', label:'Gamma (replies)', min:-5, max:5, step:0.1 },
+      { key:'emotional', label:'Emotional weight', min:-3, max:3, step:0.1 },
+    ];
+
+    function makeSliderRow({key,label,min,max,step}){
+      const wrap=document.createElement('div'); wrap.className='flex items-center gap-3';
+      wrap.innerHTML=`<label class=\"w-44 text-sm text-gray-600\">${label}</label>
+        <input type=\"range\" class=\"flex-1\" min=\"${min}\" max=\"${max}\" step=\"${step}\" value=\"${state.weights[key]}\" />
+        <input type=\"number\" class=\"w-24 border rounded px-2 py-1\" min=\"${min}\" max=\"${max}\" step=\"${step}\" value=\"${state.weights[key]}\" />`;
+      const rangeEl = wrap.children[1];
+      const numberEl = wrap.children[2];
+      const sync = v=>{ state.weights[key] = parseFloat(v); rangeEl.value=v; numberEl.value=v; };
+      rangeEl.addEventListener('input', e=>{ sync(e.target.value); });
+      numberEl.addEventListener('input', e=>{ sync(e.target.value); });
+      return wrap;
+    }
+    function buildWeightSliders(){ weightsPanel.innerHTML=''; sliders.forEach(s=>weightsPanel.appendChild(makeSliderRow(s))); }
+
+    function sampleEmotion(isQuality){ return isQuality ? clamp01(0.2 + (Math.random()-0.5)*0.2) : clamp01(0.65 + 0.35*Math.random()); }
+
+    // Parse embedded text library once
+    function getTextLib(){
+      const el = document.getElementById('threadTexts');
+      try { return JSON.parse(el.textContent); } catch(e){ return {quality:{}, emotional:{}}; }
+    }
+    const THREAD_TEXTS = getTextLib();
+    function pickText(isQuality, topic){
+      const arr = isQuality ? (THREAD_TEXTS.quality[topic]||[]) : (THREAD_TEXTS.emotional[topic]||[]);
+      if(!arr.length) return (isQuality?"Thoughtful take." : "Spicy take!") + ' ' + topic;
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function genThread(isQuality){
+      const topic = TOPICS[Math.floor(Math.random()*TOPICS.length)];
+      const emotion = sampleEmotion(isQuality);
+      let likes, reposts, replies;
+      if(isQuality){
+        likes = Math.max(0, Math.round(19 + 6*(Math.random()-0.5)));
+        reposts   = Math.max(0, Math.round(likes * (0.50 + 0.20*Math.random())));
+        replies = Math.random() < 0.9 ? 0 : 1;
+      } else {
+        likes = Math.max(0, Math.round(12 + 46*emotion + 6*(Math.random()-0.5)));
+        reposts   = Math.max(0, Math.round(likes * (0.06 + 0.14*emotion + 0.04*Math.random())));
+        replies = Math.max(0, Math.round(likes * (0.20 + 0.36*emotion) * (0.7 + 0.3*Math.random())));
+      }
+      const prefix = isQuality ? QUALITY_TAG + ' ' : '';
+      const text = prefix + pickText(isQuality, topic);
+      return { id: state.nextId++, topic, likes, reposts, replies, emotion, text };
+    }
+
+    function generateBatch(){
+      const arr = [];
+      for(let i=0;i<10;i++) arr.push(genThread(true));
+      for(let i=0;i<90;i++) arr.push(genThread(false));
+      for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+      return arr;
+    }
+
+    function engagementScore(likes, reposts, replies, a,b,g){
+      const aEff = (ALPHA0 + a);
+      const bEff = (BETA0  + b) * 4.0; // stronger influence for reposts
+      const gEff = (GAMMA0 + g);
+      let z = aEff*likes + bEff*reposts + gEff*(1+replies);
+      if(z < 0) z = 0;
+      return Math.log(1 + z);
+    }
+
+    function scoreThread(t, shares){
+      const eng = engagementScore(t.likes, t.reposts, t.replies, state.weights.alpha, state.weights.beta, state.weights.gamma);
+      const aff = (t.topic === state.selectedTopic) ? 1 : 0;
+      const emo = t.emotion;
+      let base = 1.8*eng + (AFF0 + state.weights.affinity)*aff + (BIAS_EMOTION + EMO_SCALE*state.weights.emotional) * emo;
+      const denom = 1 + state.weights.diversityPenalty * (shares[t.topic] || 0);
+      const divAdj = denom > 0 ? 1/denom : 1;
+      return Object.assign({}, t, { final: base * divAdj });
+    }
+
+    function runIteration(){
+      state.round += 1; roundLabel.textContent = String(state.round);
+      const pool = generateBatch();
+      const shares = topicShare(pool);
+      const scored = pool.map(t=> scoreThread(t, shares));
+      scored.sort((a,b)=> b.final - a.final);
+      const top = scored.slice(0, state.TOP_K);
+      const rest = scored.slice(state.TOP_K);
+      const qCount = top.reduce((acc,t)=> acc + ((t.text||'').startsWith(QUALITY_TAG) ? 1 : 0), 0);
+      qThisEl.textContent = String(qCount);
+      if(qCount > state.qBest){ state.qBest = qCount; qBestEl.textContent = String(state.qBest); }
+      renderTop(top);
+      renderRest(rest);
+    }
+
+    function renderRows(rows, startIndex){
+      return rows.map((t,i)=>{
+        return `<tr class=\"${i%2? 'bg-white':'bg-gray-50/40'}\">`
+          + `<td class=\"px-3 py-2\">${startIndex + i + 1}</td>`
+          + `<td class=\"px-3 py-2 capitalize\">${t.topic}</td>`
+          + `<td class=\"px-3 py-2 mono\">${t.likes}</td>`
+          + `<td class=\"px-3 py-2 mono\">${t.reposts}</td>`
+          + `<td class=\"px-3 py-2 mono\">${t.replies}</td>`
+          + `<td class=\"px-3 py-2 mono\">${t.emotion.toFixed(2)}</td>`
+          + `<td class=\"px-3 py-2 truncate-ellipsis\" title=\"${t.text}\">${t.text}</td>`
+          + `</tr>`;
+      }).join('');
+    }
+    function renderTop(rows){ feedBody.innerHTML = renderRows(rows, 0); }
+    function renderRest(rows){ restBody.innerHTML = renderRows(rows, state.TOP_K); }
+
+    nextBtn.addEventListener('click', runIteration);
+    selectedTopicSel.addEventListener('change', e=>{ state.selectedTopic = e.target.value; });
+    resetBtn.addEventListener('click', ()=>{
+      state.round = 0;
+      state.qBest = 0;
+      state.nextId = 1;
+      qBestEl.textContent = '0';
+      roundLabel.textContent = '0';
+      qThisEl.textContent = '0';
+      Object.keys(state.weights).forEach(k=> state.weights[k]=0);
+      buildWeightSliders();
+      feedBody.innerHTML = '';
+      restBody.innerHTML = '';
+    });
+
+    function init(){
+      populateTopics();
+      buildWeightSliders();
+      qBestEl.textContent='0';
+      runIteration();
+    }
+    init();
+  </script>
+
+  <!-- Embedded compact text library -->
+  </body>
+</html>
